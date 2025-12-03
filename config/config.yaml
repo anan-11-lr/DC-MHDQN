@@ -1,0 +1,169 @@
+# DC-MHDQN Configuration File
+
+# Environment Settings
+environment:
+  # Small scale scenario
+  small:
+    num_machines: 8
+    num_stages: 3
+    num_products: 3
+    buffer_capacity: 10
+    simulation_time: 1000
+    order_arrival_rate: 0.5  # λ (orders per time unit)
+  
+  # Medium scale scenario
+  medium:
+    num_machines: 18
+    num_stages: 5
+    num_products: 5
+    buffer_capacity: 15
+    simulation_time: 2000
+    order_arrival_rate: 0.8
+  
+  # Large scale scenario
+  large:
+    num_machines: 32
+    num_stages: 7
+    num_products: 8
+    buffer_capacity: 20
+    simulation_time: 3000
+    order_arrival_rate: 1.0
+
+# Cost Parameters (from Table 6.3)
+costs:
+  # Production costs
+  processing_cost_range: [10, 20]  # yuan per time unit, varies by machine
+  holding_cost: 0.5  # yuan per batch per time unit
+  delay_penalty_coef: 50  # yuan per time unit
+  
+  # Maintenance costs
+  pm_cost: 800  # Preventive Maintenance cost (yuan)
+  om_cost: 500  # Opportunistic Maintenance cost (yuan)
+  emergency_cost: 3000  # Emergency repair cost (yuan)
+  
+  # Equipment health costs
+  degradation_cost_coef: 100  # yuan per degradation unit
+  failure_base_cost: 5000  # yuan per failure
+  failure_time_cost: 200  # yuan per time unit during failure
+  
+  # Revenue
+  order_price_range: [1000, 5000]  # yuan per order
+  
+  # Maintenance recovery
+  pm_recovery_rate: 0.7  # PM restores 70% of degradation
+  om_recovery_rate: 0.4  # OM restores 40% of degradation
+
+# Machine Degradation Parameters
+degradation:
+  initial_state: 0.1  # Initial degradation state [0, 1]
+  degradation_rate: 0.001  # Base degradation rate per time unit
+  usage_factor: 1.5  # Degradation multiplier when in use
+  failure_threshold: 0.9  # Failure occurs when degradation > threshold
+  pm_threshold: 0.6  # Trigger PM when degradation > threshold
+  om_threshold: 0.5  # Consider OM when idle and degradation > threshold
+
+# DC-MHDQN Network Architecture
+network:
+  # Shared feature extraction layer
+  shared_layers: [256, 256]
+  
+  # Multi-head attention
+  num_heads: 4
+  attention_dim: 64
+  
+  # Dueling network for each channel
+  value_layers: [128]
+  advantage_layers: [128]
+  
+  # Adaptive fusion
+  fusion_layers: [64, 32]
+
+# Training Hyperparameters
+training:
+  # Basic settings
+  num_episodes: 10000
+  max_steps_per_episode: 500
+  batch_size: 256
+  learning_rate: 0.0001
+  gamma: 0.95  # Discount factor
+  
+  # Epsilon-greedy exploration
+  epsilon_start: 1.0
+  epsilon_end: 0.01
+  epsilon_decay: 0.995
+  
+  # Target network update
+  target_update_frequency: 1000
+  soft_update_tau: 0.001  # For soft update
+  
+  # Replay buffer
+  buffer_capacity: 50000
+  min_buffer_size: 1000  # Start training after this many transitions
+  
+  # Prioritized Experience Replay (PER)
+  use_per: true
+  per_alpha: 0.6  # Priority exponent
+  per_beta_start: 0.4  # Importance sampling exponent
+  per_beta_frames: 100000  # Frames over which to anneal beta to 1.0
+  per_epsilon: 0.01  # Small constant to add to priorities
+  
+  # Reward fusion weights (for non-dual-channel baselines)
+  reward_weight_short: 0.5
+  reward_weight_long: 0.5
+  
+  # Training frequency
+  train_frequency: 4  # Train every N steps
+  
+  # Checkpointing
+  save_frequency: 1000  # Save model every N episodes
+  log_frequency: 100  # Log metrics every N episodes
+
+# Testing/Evaluation Settings
+evaluation:
+  num_test_episodes: 30  # Run each test scenario 30 times
+  use_greedy: true  # Use greedy policy (no exploration) during evaluation
+  
+  # Robustness test - perturbation scenarios
+  perturbations:
+    # Scenario 1: High-frequency order arrival
+    order_rate_multipliers: [1.3, 1.5, 1.8, 2.0]
+    
+    # Scenario 2: Frequent machine failures
+    failure_rate_multipliers: [2.0, 3.0, 4.0, 5.0]
+    
+    # Scenario 3: Tighter due dates
+    due_date_reductions: [0.1, 0.2, 0.3, 0.4]  # Reduce by 10%, 20%, 30%, 40%
+
+# Ablation Study Variants
+ablation:
+  variants:
+    - name: "w/o Dual-Channel"
+      remove_dual_channel: true
+      use_multi_head: true
+      use_dueling: true
+      use_adaptive_fusion: false
+    
+    - name: "w/o Multi-Head"
+      remove_dual_channel: false
+      use_multi_head: false
+      use_dueling: true
+      use_adaptive_fusion: true
+    
+    - name: "w/o Dueling"
+      remove_dual_channel: false
+      use_multi_head: true
+      use_dueling: false
+      use_adaptive_fusion: true
+
+# Random Seed
+seed: 42
+
+# Device
+device: "cuda"  # or "cpu"
+
+# Logging
+logging:
+  log_dir: "logs"
+  tensorboard_dir: "runs"
+  checkpoint_dir: "checkpoints"
+  results_dir: "results"
